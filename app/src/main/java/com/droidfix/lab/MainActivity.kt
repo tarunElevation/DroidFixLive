@@ -1,0 +1,239 @@
+package com.droidfix.lab
+
+import android.app.*
+import android.content.*
+import android.graphics.Color
+import android.net.*
+import android.net.wifi.WifiManager
+import android.os.*
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.*
+
+class MainActivity : AppCompatActivity() {
+    private val bg = Color.rgb(8, 13, 18)
+    private val panel = Color.rgb(18, 27, 34)
+    private val mint = Color.rgb(24, 183, 165)
+    private val gold = Color.rgb(217, 182, 111)
+    private lateinit var root: LinearLayout
+    private val pickImage = 701
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        home()
+        checkUpdate(false)
+    }
+
+    private fun base(title: String, subtitle: String? = null) {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 18, 20, 24)
+            setBackgroundColor(bg)
+        }
+        val scroll = ScrollView(this).apply { addView(root) }
+        setContentView(scroll)
+        text(root, "DROID FIX LIVE", 12, mint, true)
+        text(root, title, 27, Color.WHITE, true)
+        if (subtitle != null) text(root, subtitle, 14, 0xFF9EADB8.toInt())
+    }
+
+    private fun text(parent: LinearLayout, value: String, size: Int, color: Int, bold: Boolean = false) {
+        parent.addView(TextView(this).apply {
+            text = value; textSize = size.toFloat(); setTextColor(color)
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, 5, 0, 8)
+        })
+    }
+
+    private fun button(parent: LinearLayout, label: String, action: () -> Unit) {
+        parent.addView(Button(this).apply {
+            text = label; isAllCaps = false
+            setTextColor(Color.WHITE); backgroundTintList = android.content.res.ColorStateList.valueOf(panel)
+            setOnClickListener { action() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 7; bottomMargin = 4 })
+    }
+
+    private fun card(title: String, detail: String, action: () -> Unit) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(16, 12, 16, 10); setBackgroundColor(panel)
+        }
+        text(box, title, 18, Color.WHITE, true)
+        text(box, detail, 13, 0xFFB2BEC7.toInt())
+        box.setOnClickListener { action() }
+        root.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 9; bottomMargin = 3 })
+    }
+
+    private fun home() {
+        base("Android Repair Desk", "समस्या पहचानें • सुरक्षित निर्देश पाएँ • अपने फ़ोन के अनुसार समाधान")
+        text(root, "आपका उपकरण", 18, gold, true)
+        text(root, "${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} • SDK ${Build.VERSION.SDK_INT}\nBuild: ${Build.DISPLAY}", 14, Color.WHITE)
+        card("🌐  Internet & Network", "Wi-Fi, mobile data, DNS और connection जाँचें") { networkPage() }
+        card("🧰  Android Troubleshooting", "Bootloop, recovery, update और सामान्य त्रुटियाँ") { troubleshootPage() }
+        card("🔓  Bootloader & Root", "आधिकारिक unlock, ADB/Fastboot और Magisk की जानकारी") { rootPage() }
+        card("🛡  Play Integrity", "Device certification और वैध सुधार के उपाय") { integrityPage() }
+        card("📷  Screenshot से सहायता", "त्रुटि का चित्र चुनें और सही निर्देश पाने के लिए विवरण जोड़ें") { screenshotPage() }
+        card("📱  Device Information", "फ़ोन और Android का तकनीकी विवरण") { devicePage() }
+        button(root, "अपडेट जाँचें") { checkUpdate(true) }
+        button(root, "About / Developer") { aboutPage() }
+        text(root, "शैक्षिक उपयोग के लिए। किसी भी firmware या command को चलाने से पहले अपने model और build का मिलान करें.", 12, 0xFF87949E.toInt())
+    }
+
+    private fun networkPage() {
+        base("Internet & Network", "पहले जाँचें, फिर सुरक्षित सुधार अपनाएँ")
+        button(root, "अभी Network जाँचें") { runNetworkCheck() }
+        button(root, "Wi-Fi Settings खोलें") { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+        button(root, "Mobile Network Settings खोलें") { startActivity(Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS)) }
+        button(root, "Private DNS Settings खोलें") { startActivity(Intent(Settings.ACTION_PRIVATE_DNS_SETTINGS)) }
+        text(root, "सामान्य जाँच क्रम", 18, gold, true)
+        text(root, "1. Airplane mode बंद करें।\n2. Wi-Fi या mobile data को बंद करके फिर चालू करें।\n3. फोन और router restart करें।\n4. SIM में data plan और signal जाँचें।\n5. APN को operator के आधिकारिक मान पर reset करें।\n6. VPN / Private DNS को अस्थायी रूप से जाँचें।\n7. अंतिम उपाय के रूप में Network settings reset करें; इससे saved Wi-Fi और Bluetooth connections हट सकते हैं.", 14, Color.WHITE)
+    }
+
+    private fun runNetworkCheck() {
+        val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val n = cm.activeNetwork
+        val caps = n?.let { cm.getNetworkCapabilities(it) }
+        val connected = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        val mobile = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+        val msg = "Network: ${if (connected) "Connected" else "Not connected"}\nInternet validated: ${if (validated) "Yes" else "No / not confirmed"}\nWi-Fi: ${if (wifi) "Active" else "Inactive"}\nMobile data transport: ${if (mobile) "Active" else "Inactive"}\n\nयह स्थानीय Android network status है; इससे website या SIM plan की पूरी जाँच नहीं होती।"
+        AlertDialog.Builder(this).setTitle("Network report").setMessage(msg).setPositiveButton("ठीक", null).show()
+    }
+
+    private fun troubleshootPage() {
+        base("Troubleshooting", "लक्षण चुनें")
+        val topics = listOf(
+            "Bootloop / Restart" to "चार्जिंग जाँचें। हाल में लगाया गया app/update कारण हो सकता है। पहले Recovery में cache विकल्प केवल तभी चुनें जब आपके model में उपलब्ध हो। Factory reset से data मिटता है—backup के बिना न करें।",
+            "Recovery Mode" to "अपने निर्माता की आधिकारिक सहायता में exact model के recovery key combination देखें। Recovery में अनजान विकल्प न चुनें।",
+            "System Update Failed" to "पर्याप्त storage, stable Wi-Fi, battery और सही date/time जाँचें। केवल निर्माता का आधिकारिक update package लें।",
+            "Phone Slow / Heating" to "Storage खाली करें, अनावश्यक background apps बंद करें, system update जाँचें। तापमान बहुत अधिक हो तो उपयोग रोकें।",
+            "App Crash" to "App update, Android update और storage जाँचें। पहले force stop / cache clear करें; Clear data से app data मिट सकता है।"
+        )
+        topics.forEach { (t,d) -> card(t,d) { AlertDialog.Builder(this).setTitle(t).setMessage(d).setPositiveButton("ठीक",null).show() } }
+    }
+
+    private fun rootPage() {
+        base("Bootloader, ADB & Root", "केवल अपने उपकरण और निर्माता द्वारा समर्थित प्रक्रिया अपनाएँ")
+        text(root, "Bootloader unlock", 19, gold, true)
+        text(root, "Unlock करने से सामान्यतः सभी user data मिटते हैं और सुरक्षा कम हो सकती है। कुछ कंपनियाँ unlock की अनुमति नहीं देतीं। पहले backup लें, OEM unlocking की उपलब्धता और निर्माता की आधिकारिक शर्तें जाँचें।", 14, Color.WHITE)
+        button(root, "Developer Options खोलें") { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
+        text(root, "ADB / Fastboot", 19, gold, true)
+        text(root, "ADB debugging केवल भरोसेमंद computer पर चालू करें। काम पूरा होने पर USB debugging बंद करें और computer authorization revoke करें। Fastboot commands device-specific होती हैं; गलत command से device unusable हो सकता है।", 14, Color.WHITE)
+        text(root, "Magisk / Root", 19, gold, true)
+        text(root, "Root करने से warranty, banking apps, updates और device security प्रभावित हो सकते हैं। केवल अपने exact model/build की आधिकारिक firmware image और Magisk के वर्तमान आधिकारिक निर्देश देखें। अनजान patched boot images डाउनलोड न करें।", 14, Color.WHITE)
+        button(root, "Official Magisk project खोलें") { openUrl("https://github.com/topjohnwu/Magisk") }
+        button(root, "Android Platform Tools जानकारी") { openUrl("https://developer.android.com/tools/releases/platform-tools") }
+    }
+
+    private fun integrityPage() {
+        base("Play Integrity", "वैध device state की जाँच और सुधार")
+        text(root, "यह ऐप attestation spoofing या सुरक्षा जाँच को bypass नहीं करता।", 16, gold, true)
+        text(root, "सुरक्षित जाँच:\n• Play Store → Settings → About में Play Protect certification देखें।\n• Android और Google Play system update लगाएँ।\n• यदि bootloader unlock / custom ROM है, तो निर्माता के आधिकारिक stock software और relock निर्देश पढ़ें।\n• गलत firmware flash या बिना पुष्टि bootloader relock न करें।\n• समस्या बनी रहे तो निर्माता या Google सहायता से संपर्क करें।", 14, Color.WHITE)
+        button(root, "Google Play Protect सहायता") { openUrl("https://support.google.com/googleplay/answer/7165974") }
+    }
+
+    private fun screenshotPage() {
+        base("Screenshot Help", "चित्र चुनें और समस्या का विवरण लिखें")
+        var chosen = "कोई चित्र नहीं चुना"
+        val label = TextView(this).apply { text = chosen; setTextColor(Color.WHITE); textSize = 14f }
+        root.addView(label)
+        button(root, "Screenshot / Image चुनें") {
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "image/*"; addCategory(Intent.CATEGORY_OPENABLE) }
+            startActivityForResult(i, pickImage)
+        }
+        val input = EditText(this).apply {
+            hint = "त्रुटि कब आती है? आपने क्या किया?"; setTextColor(Color.WHITE); setHintTextColor(0xFF9EADB8.toInt())
+            minLines = 4; gravity = Gravity.TOP; setPadding(12,12,12,12); setBackgroundColor(panel)
+        }
+        root.addView(input, LinearLayout.LayoutParams(-1, 150).apply { topMargin = 12 })
+        button(root, "समस्या विवरण तैयार करें") {
+            val report = "Device: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\nBuild: ${Build.DISPLAY}\nImage: $chosen\nIssue: ${input.text}"
+            AlertDialog.Builder(this).setTitle("Diagnostic details").setMessage(report).setPositiveButton("Share") { _,_ ->
+                val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, report) }
+                startActivity(Intent.createChooser(send, "Share diagnostic details"))
+            }.setNegativeButton("Close",null).show()
+        }
+        text(root, "नोट: इस प्रारंभिक संस्करण में चित्र फोन पर चुना जाता है; कोई AI image analysis सेवा अभी जुड़ी नहीं है।", 12, gold)
+    }
+
+    @Deprecated("Deprecated in Android API; kept for broad device compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == pickImage && resultCode == RESULT_OK) {
+            Toast.makeText(this, "चित्र चुना गया। समस्या विवरण में उसका नाम लिखें।", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun devicePage() {
+        base("Device Information", "यह जानकारी troubleshooting में उपयोगी है")
+        text(root, "Manufacturer: ${Build.MANUFACTURER}\nBrand: ${Build.BRAND}\nModel: ${Build.MODEL}\nDevice: ${Build.DEVICE}\nProduct: ${Build.PRODUCT}\nAndroid: ${Build.VERSION.RELEASE}\nSDK: ${Build.VERSION.SDK_INT}\nBuild ID: ${Build.ID}\nFingerprint: ${Build.FINGERPRINT}\nSecurity patch: ${Build.VERSION.SECURITY_PATCH}\nApp version: 1.0", 13, Color.WHITE)
+        button(root, "जानकारी Share करें") {
+            val details = "${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE}\nBuild ${Build.DISPLAY}\nFingerprint ${Build.FINGERPRINT}"
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type="text/plain"; putExtra(Intent.EXTRA_TEXT,details) },"Share device info"))
+        }
+    }
+
+    private fun aboutPage() {
+        base("About Droid Fix Live", "Android troubleshooting companion")
+        text(root, "Created by Tarun Chauhan", 19, gold, true)
+        text(root, "YouTube: @TarunChauhan-q5k\n\nयह ऐप शैक्षिक और समस्या-निवारण सहायता के लिए है। यह निर्माता या Google का आधिकारिक ऐप नहीं है। Bootloader unlock, root, firmware flash और reset से data loss या device damage हो सकता है। हर निर्देश को अपने exact model/build के लिए सत्यापित करें।", 14, Color.WHITE)
+        button(root, "YouTube Channel खोलें") { openUrl("https://www.youtube.com/@TarunChauhan-q5k") }
+        button(root, "GitHub Repository खोलें") { openUrl("https://github.com/tarunElevation/DroidFixLive") }
+    }
+
+    private fun checkUpdate(showNoUpdate: Boolean) {
+        Thread {
+            try {
+                val c = URL("https://api.github.com/repos/tarunElevation/DroidFixLive/releases/latest").openConnection() as HttpURLConnection
+                c.setRequestProperty("Accept","application/vnd.github+json")
+                c.connectTimeout = 8000; c.readTimeout = 8000
+                val obj = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                val tag = obj.optString("tag_name")
+                val assets = obj.optJSONArray("assets")
+                var apk: String? = null
+                if (assets != null) for (i in 0 until assets.length()) {
+                    val a = assets.getJSONObject(i)
+                    if (a.optString("name").endsWith(".apk", true)) { apk = a.optString("browser_download_url"); break }
+                }
+                runOnUiThread {
+                    if (apk != null && tag.isNotBlank() && tag != "v1.0") {
+                        AlertDialog.Builder(this).setTitle("Droid Fix Live update")
+                            .setMessage("नया संस्करण $tag उपलब्ध है। क्या आप APK डाउनलोड करना चाहते हैं?")
+                            .setPositiveButton("Download") { _,_ -> downloadApk(apk!!, tag) }
+                            .setNegativeButton("बाद में",null).show()
+                    } else if (showNoUpdate) Toast.makeText(this,"अभी कोई नया संस्करण उपलब्ध नहीं है।",Toast.LENGTH_SHORT).show()
+                }
+            } catch (_: Exception) {
+                if (showNoUpdate) runOnUiThread { Toast.makeText(this,"Update जाँच नहीं हो सकी। Internet जाँचें।",Toast.LENGTH_SHORT).show() }
+            }
+        }.start()
+    }
+
+    private fun downloadApk(url: String, tag: String) {
+        try {
+            val request = DownloadManager.Request(Uri.parse(url))
+                .setTitle("Droid Fix Live $tag")
+                .setDescription("APK डाउनलोड हो रहा है")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "DroidFixLive-$tag.apk")
+                .setAllowedOverMetered(true).setAllowedOverRoaming(false)
+            (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+            Toast.makeText(this,"डाउनलोड शुरू हुआ। पूरा होने पर notification खोलें और Android install अनुमति दें।",Toast.LENGTH_LONG).show()
+        } catch (_: Exception) { Toast.makeText(this,"डाउनलोड शुरू नहीं हो सका।",Toast.LENGTH_LONG).show() }
+    }
+
+    private fun openUrl(url: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        catch (_: Exception) { Toast.makeText(this,"Link नहीं खुला।",Toast.LENGTH_SHORT).show() }
+    }
+}
