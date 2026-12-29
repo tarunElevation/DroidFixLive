@@ -1,1 +1,37 @@
-# DroidFixLive
+# Droid Fix Live
+
+**Created by Tarun Chauhan**
+
+Droid Fix Live is an Android troubleshooting companion with device-aware information, guided network checks, Android repair topics, bootloader/root education, Play Integrity guidance, screenshot selection, and GitHub release update checks.
+
+## Current build
+
+- Android 6.0+ (minSdk 23)
+- Kotlin + Android Views
+- Dark technical interface
+- Hindi-first guidance
+- GitHub Actions builds a test APK on every push to `main`
+- Release APK is attached to a published GitHub Release
+
+## Build APK
+
+Open the **Actions** tab, select **Android Build**, and download the `DroidFixLive-Test-APK` artifact from a successful run.
+
+## Update publishing
+
+Create a GitHub Release with a tag such as `v1.1` and publish it. The workflow attaches the APK. Installed app builds check the latest GitHub Release and offer the APK download. Android still requires the user to approve installation.
+
+## Safety
+
+This project provides educational guidance. It does not unlock devices automatically, root phones, flash firmware, spoof Play Integrity, or bypass security controls. Firmware and boot images must be verified for the exact model and build. Never relock a bootloader or flash an image unless the manufacturer explicitly supports the procedure for that device.
+
+## Current limitations
+
+- Screenshot selection is local; cloud/AI image analysis is not connected.
+- Troubleshooting steps are a starter knowledge base, not a guarantee of repair.
+- No firmware binaries are bundled. Use official manufacturer sources and verify checksums.
+- The first GitHub Actions build is a debug APK, not a Play Store-ready signed release.
+
+## Developer
+
+YouTube: https://www.youtube.com/@TarunChauhan-q5k
