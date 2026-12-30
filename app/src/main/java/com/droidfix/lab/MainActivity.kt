@@ -82,6 +82,11 @@ class MainActivity : AppCompatActivity() {
         card("🔓  Bootloader & Root", "आधिकारिक unlock, ADB/Fastboot और Magisk की जानकारी") { rootPage() }
         card("🛡  Play Integrity", "Device certification और वैध सुधार के उपाय") { integrityPage() }
         card("📷  Screenshot से सहायता", "त्रुटि का चित्र चुनें और सही निर्देश पाने के लिए विवरण जोड़ें") { screenshotPage() }
+        card("📱  Device Compatibility", "मॉडल, Android और root संकेत") { compatibilityPage() }
+        card("🧠  समस्या-समाधान डेटाबेस", "लक्षण और error code से उपाय खोजें") { databasePage() }
+        card("⚙️  Safe Script Runner", "सीमित read-only निदान कमांड") { scriptPage() }
+        card("📦  सुरक्षित File Distribution", "GitHub Releases से APK") { distributionPage() }
+        card("🛡  Security & Verification", "सुरक्षा जाँच और सुरक्षित प्रक्रिया") { securityPage() }
         card("📱  Device Information", "फ़ोन और Android का तकनीकी विवरण") { devicePage() }
         button(root, "अपडेट जाँचें") { checkUpdate(true) }
         button(root, "About / Developer") { aboutPage() }
@@ -172,6 +177,70 @@ class MainActivity : AppCompatActivity() {
         if (requestCode == pickImage && resultCode == RESULT_OK) {
             Toast.makeText(this, "चित्र चुना गया। समस्या विवरण में उसका नाम लिखें।", Toast.LENGTH_LONG).show()
         }
+    }
+
+
+    private fun rootedHint(): Boolean {
+        return arrayOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su").any { java.io.File(it).exists() } ||
+            (Build.TAGS?.contains("test-keys") == true)
+    }
+
+    private fun compatibilityPage() {
+        base("Device Compatibility", "आपके उपकरण की पहचान")
+        text(root, "Manufacturer: " + Build.MANUFACTURER + "\nBrand: " + Build.BRAND + "\nModel: " + Build.MODEL + "\nDevice: " + Build.DEVICE + "\nAndroid: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")\nBuild: " + Build.DISPLAY + "\nRoot संकेत: " + if (rootedHint()) "संभावित संकेत मिले" else "सामान्य जाँच में नहीं मिले", 14, Color.WHITE)
+        text(root, "Root पहचान केवल संकेत देती है; systemless या छिपे हुए root को यह पक्का नहीं पहचान सकती। Firmware हमेशा exact model, region और build से मिलाएँ।", 13, gold)
+    }
+
+    private fun databasePage() {
+        base("Repair Knowledge Base", "लक्षण या error code लिखें")
+        val input = EditText(this).apply { hint = "bootloop, DNS, 404, Wi-Fi, app crash"; setTextColor(Color.WHITE); setHintTextColor(0xFF9EADB8.toInt()) }
+        root.addView(input)
+        val output = TextView(this).apply { setTextColor(Color.WHITE); textSize = 14f }
+        root.addView(output)
+        val data = listOf(
+            "bootloop" to "Bootloop: चार्जिंग और हाल का update/app जाँचें। पहले backup लें। Factory reset से data मिटता है।",
+            "wifi" to "Wi-Fi: router restart करें, दूसरे device पर जाँचें, Private DNS/VPN जाँचें और network भूलकर फिर जोड़ें।",
+            "dns" to "DNS error: Private DNS और resolver जाँचें, router restart करें और hostname की spelling देखें।",
+            "404" to "HTTP 404: URL गलत हो सकता है या पृष्ठ हटाया गया है। पता जाँचें।",
+            "crash" to "App crash: app update करें, force stop/cache clear करें। Clear data से जानकारी मिट सकती है।",
+            "update" to "System update failed: storage, battery, date/time और stable Wi-Fi जाँचें। केवल निर्माता का OTA लें।",
+            "apn" to "Mobile data: SIM/plan जाँचें और operator के आधिकारिक APN की पुष्टि करें।"
+        )
+        button(root, "समाधान खोजें") {
+            val q = input.text.toString().lowercase(Locale.ROOT).trim()
+            val hits = data.filter { q.contains(it.first) || it.first.contains(q) && q.isNotBlank() }
+            output.text = if (q.isBlank()) "लक्षण लिखें।" else if (hits.isEmpty()) "स्थानीय डेटाबेस में परिणाम नहीं मिला। पूरा error code और model नोट करें तथा निर्माता सहायता लें।" else hits.joinToString("\n\n") { it.second }
+        }
+    }
+
+    private fun scriptPage() {
+        base("Safe Script Runner", "केवल read-only निदान; कोई बदलाव या flashing नहीं")
+        text(root, "Android ऐप अपने आप ADB/Fastboot host command नहीं चला सकता। यहाँ केवल सीमित स्थानीय जानकारी पढ़ी जाती है।", 13, gold)
+        val cmds = linkedMapOf("System properties" to "getprop", "Storage" to "df -h", "Battery" to "dumpsys battery", "Network interfaces" to "ip addr")
+        cmds.forEach { (title, command) ->
+            button(root, title) {
+                val result = try {
+                    val p = Runtime.getRuntime().exec(arrayOf("/system/bin/sh", "-c", command))
+                    val value = p.inputStream.bufferedReader().use { it.readText() }
+                    p.waitFor()
+                    value.take(5000).ifBlank { "कोई जानकारी नहीं मिली।" }
+                } catch (e: Exception) { "यह जाँच उपलब्ध नहीं: " + e.message }
+                AlertDialog.Builder(this).setTitle(title).setMessage(result).setPositiveButton("ठीक", null).show()
+            }
+        }
+    }
+
+    private fun distributionPage() {
+        base("Secure File Distribution", "केवल परियोजना के GitHub Releases")
+        text(root, "APK केवल इस परियोजना के HTTPS GitHub Release से लें। अनजान mirror या संदेश से मिली APK न लगाएँ।", 14, Color.WHITE)
+        button(root, "नया संस्करण जाँचें / डाउनलोड करें") { checkUpdate(true) }
+        button(root, "GitHub Releases खोलें") { openUrl("https://github.com/tarunElevation/DroidFixLive/releases") }
+    }
+
+    private fun securityPage() {
+        base("Security & Verification", "सुरक्षित सुधार के नियम")
+        text(root, "• Release metadata HTTPS से प्राप्त होता है।\n• Firmware exact model, region और build से मिलना चाहिए।\n• Unlock, root, reset या flash स्वतः नहीं किया जाता।\n• APK install के लिए Android की user approval आवश्यक है।\n• Play Integrity spoof या bypass नहीं किया जाता।\n• निर्माता के checksum उपलब्ध हों तो डाउनलोड की गई फ़ाइल से मिलाएँ।", 14, Color.WHITE)
+        button(root, "Android सुरक्षा सहायता") { openUrl("https://support.google.com/android/answer/2812853") }
     }
 
     private fun devicePage() {
