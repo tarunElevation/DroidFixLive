@@ -26,6 +26,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var root: LinearLayout
     private val pickImage = 701
     private val handler = Handler(Looper.getMainLooper())
+    private var selectedImageUri: Uri? = null
+    private var selectedImageLabel = "कोई चित्र नहीं चुना"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -149,37 +151,63 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun screenshotPage() {
-        base("Screenshot Help", "चित्र चुनें और समस्या का विवरण लिखें")
-        var chosen = "कोई चित्र नहीं चुना"
-        val label = TextView(this).apply { text = chosen; setTextColor(Color.WHITE); textSize = 14f }
+        base("Screenshot Help", "चित्र और समस्या विवरण सीधे Telegram या किसी अन्य सहायता ऐप में साझा करें")
+        val label = TextView(this).apply {
+            text = selectedImageLabel
+            setTextColor(Color.WHITE)
+            textSize = 14f
+        }
         root.addView(label)
         button(root, "Screenshot / Image चुनें") {
-            val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "image/*"; addCategory(Intent.CATEGORY_OPENABLE) }
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                type = "image/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
             startActivityForResult(i, pickImage)
         }
         val input = EditText(this).apply {
-            hint = "त्रुटि कब आती है? आपने क्या किया?"; setTextColor(Color.WHITE); setHintTextColor(0xFF9EADB8.toInt())
-            minLines = 4; gravity = Gravity.TOP; setPadding(12,12,12,12); setBackgroundColor(panel)
+            hint = "त्रुटि कब आती है? आपने क्या किया?"
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xFF9EADB8.toInt())
+            minLines = 4
+            gravity = Gravity.TOP
+            setPadding(12,12,12,12)
+            setBackgroundColor(panel)
         }
         root.addView(input, LinearLayout.LayoutParams(-1, 150).apply { topMargin = 12 })
-        button(root, "समस्या विवरण तैयार करें") {
-            val report = "Device: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\nBuild: ${Build.DISPLAY}\nImage: $chosen\nIssue: ${input.text}"
-            AlertDialog.Builder(this).setTitle("Diagnostic details").setMessage(report).setPositiveButton("Share") { _,_ ->
-                val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, report) }
-                startActivity(Intent.createChooser(send, "Share diagnostic details"))
-            }.setNegativeButton("Close",null).show()
+        button(root, "समस्या और चित्र साझा करें") {
+            val report = "Droid Fix Live सहायता अनुरोध\\nDevice: ${Build.MANUFACTURER} ${Build.MODEL}\\nAndroid: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\\nBuild: ${Build.DISPLAY}\\nIssue: ${input.text}"
+            val uri = selectedImageUri
+            val send = if (uri != null) {
+                Intent(Intent.ACTION_SEND).apply {
+                    type = contentResolver.getType(uri) ?: "image/*"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_TEXT, report)
+                    clipData = android.content.ClipData.newUri(contentResolver, "Diagnostic screenshot", uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            } else {
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, report)
+                }
+            }
+            startActivity(Intent.createChooser(send, "Droid Fix Live सहायता भेजें"))
         }
-        text(root, "नोट: इस प्रारंभिक संस्करण में चित्र फोन पर चुना जाता है; कोई AI image analysis सेवा अभी जुड़ी नहीं है।", 12, gold)
+        text(root, "चित्र चुने जाने पर वह साझा संदेश के साथ भेजा जाएगा। Telegram चुनकर अपने सहायता Bot को भेज सकते हैं।", 12, gold)
+        text(root, "गोपनीय जानकारी, OTP, पासवर्ड या निजी दस्तावेज़ साझा न करें।", 12, 0xFF9EADB8.toInt())
     }
 
     @Deprecated("Deprecated in Android API; kept for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == pickImage && resultCode == RESULT_OK) {
-            Toast.makeText(this, "चित्र चुना गया। समस्या विवरण में उसका नाम लिखें।", Toast.LENGTH_LONG).show()
+            selectedImageUri = data?.data
+            selectedImageLabel = if (selectedImageUri != null) "चित्र चुना गया: ${selectedImageUri!!.lastPathSegment ?: "Image"}" else "कोई चित्र नहीं चुना"
+            Toast.makeText(this, if (selectedImageUri != null) "चित्र तैयार है; अब साझा करें।" else "चित्र नहीं चुना गया।", Toast.LENGTH_LONG).show()
         }
     }
-
 
     private fun rootedHint(): Boolean {
         return arrayOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su").any { java.io.File(it).exists() } ||
