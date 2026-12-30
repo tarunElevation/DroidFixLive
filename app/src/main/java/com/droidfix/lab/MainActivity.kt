@@ -99,7 +99,7 @@ class MainActivity : AppCompatActivity() {
         button(root, "अभी Network जाँचें") { runNetworkCheck() }
         button(root, "Wi-Fi Settings खोलें") { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
         button(root, "Mobile Network Settings खोलें") { startActivity(Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS)) }
-        button(root, "Private DNS Settings खोलें") { startActivity(Intent(Settings.ACTION_PRIVATE_DNS_SETTINGS)) }
+        button(root, "Private DNS Settings खोलें") { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
         text(root, "सामान्य जाँच क्रम", 18, gold, true)
         text(root, "1. Airplane mode बंद करें।\n2. Wi-Fi या mobile data को बंद करके फिर चालू करें।\n3. फोन और router restart करें।\n4. SIM में data plan और signal जाँचें।\n5. APN को operator के आधिकारिक मान पर reset करें।\n6. VPN / Private DNS को अस्थायी रूप से जाँचें।\n7. अंतिम उपाय के रूप में Network settings reset करें; इससे saved Wi-Fi और Bluetooth connections हट सकते हैं.", 14, Color.WHITE)
     }
