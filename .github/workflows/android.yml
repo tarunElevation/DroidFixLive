@@ -40,6 +40,9 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Validate Telegram Worker JavaScript
+        run: node --input-type=module --check < worker/src/index.js
+
       - name: Build Debug APK
         run: gradle --no-daemon --stacktrace assembleDebug
 
