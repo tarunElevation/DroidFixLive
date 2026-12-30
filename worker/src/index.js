@@ -25,7 +25,21 @@ export default {
    const update=await request.json(); const msg=update.message; if(!msg?.chat?.id) return json({ok:true});
    const id=msg.chat.id; const body=(msg.text||msg.caption||"").trim();
    if(body.startsWith("/start")) { await reply(env,id,"नमस्ते! मैं Droid Fix Live सहायता Bot हूँ। अपनी समस्या, फोन का model और Android version लिखें। Screenshot भी भेज सकते हैं।\n\n/help से सहायता देखें।"); return json({ok:true}); }
-   if(body.startsWith("/help")) { await reply(env,id,"आप मुझसे Wi-Fi, Internet, DNS, Bootloop, Update, Root और Bootloader के बारे में पूछ सकते हैं। सही सहायता के लिए phone model + Android version + पूरा error भेजें। Screenshot भेजना भी ठीक है।"); return json({ok:true}); }
+   if(body.startsWith("/help")) { await reply(env,id,"आप मुझसे Wi-Fi, Internet, DNS, Bootloop, Update, Root और Bootloader के बारे में पूछ सकते हैं। सही सहायता के लिए phone model + Android version + पूरा error भेजें। Screenshot भेजना भी ठीक है।\n\nव्यवस्थापक अपना निजी Chat ID जानने के लिए /myid भेजें।"); return json({ok:true}); }
+   if(body.startsWith("/myid")) { await reply(env,id,"आपका Telegram Chat ID: "+id+"\\nइसे केवल Cloudflare Worker के ADMIN_CHAT_ID मान में रखें। इसे सार्वजनिक रूप से साझा न करें।"); return json({ok:true}); }
+   // Always forward screenshots/attachments for human review, even when their caption contains FAQ words.
+   if(msg.photo?.length || msg.document || msg.video || msg.audio) {
+    if(env.ADMIN_CHAT_ID) {
+     const who=msg.from?.username ? "@"+msg.from.username : "Telegram user";
+     await tg(env,"sendMessage",{chat_id:env.ADMIN_CHAT_ID,text:`Droid Fix Live attachment request\\nFrom: ${who}\\nUser ID: ${id}\\nCaption: ${body||"(no caption)"}`.slice(0,3900)});
+     if(msg.photo?.length) await tg(env,"sendPhoto",{chat_id:env.ADMIN_CHAT_ID,photo:msg.photo[msg.photo.length-1].file_id,caption:"User diagnostic screenshot"});
+     else if(msg.document) await tg(env,"sendDocument",{chat_id:env.ADMIN_CHAT_ID,document:msg.document.file_id,caption:"User attachment"});
+     else if(msg.video) await tg(env,"sendVideo",{chat_id:env.ADMIN_CHAT_ID,video:msg.video.file_id,caption:"User video"});
+     else if(msg.audio) await tg(env,"sendAudio",{chat_id:env.ADMIN_CHAT_ID,audio:msg.audio.file_id,caption:"User audio"});
+     await reply(env,id,"आपका चित्र/दस्तावेज़ व्यवस्थापक को भेज दिया गया है। कृपया फोन का model और Android version भी लिखें।");
+    } else await reply(env,id,"चित्र मिल गया है, लेकिन व्यवस्थापक सहायता अभी configure नहीं है। कृपया बाद में फिर प्रयास करें।");
+    return json({ok:true});
+   }
    const hit=faq.find(([pattern])=>pattern.test(body));
    if(hit) { await reply(env,id,hit[1]+"\n\nयदि समस्या बनी है तो phone model, Android version और पूरा error भेजें।"); return json({ok:true}); }
    if(env.ADMIN_CHAT_ID) {
