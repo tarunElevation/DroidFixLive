@@ -14,9 +14,9 @@ The web and Android projects must never contain the Telegram bot token. Deploy t
 2. Add secrets with `npx wrangler secret put BOT_TOKEN`, then repeat for `WEBHOOK_SECRET` and `ANNOUNCE_SECRET`.
 3. Set non-secret variables `CHANNEL_ID` and `ADMIN_CHAT_ID` in Worker settings.
 4. Make the bot an administrator of the channel with permission to post.
-5. Set the webhook (replace placeholders locally; do not commit the real token or secret):
+5. Start a private chat with your bot and send `/start`, then send `/myid`. Copy the returned Chat ID into the Worker `ADMIN_CHAT_ID` variable. Do not post that ID publicly.\n6. Set the webhook (replace placeholders locally; do not commit the real token or secret):
    `curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" -d "url=https://<worker-subdomain>.workers.dev/telegram/webhook" -d "secret_token=<WEBHOOK_SECRET>"`
-6. Set the public bot and channel URLs in `web/config.js` and publish the web app.
+7. Set the public bot and channel URLs in `web/config.js` and publish the web app.
 
 ## Channel announcements
 
