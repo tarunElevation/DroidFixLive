@@ -4,3 +4,4 @@ window.DROID_FIX_CONFIG = {
   telegramBotUrl: "",
   supportApiUrl: ""
 };
+// Deployment trigger: GitHub Pages is configured to publish this folder.
