@@ -50,12 +50,12 @@ function search() {
     byId("answer").textContent = "कृपया समस्या या error लिखें। उदाहरण: Wi-Fi connected no internet, bootloop, APN या Play Integrity.";
     return;
   }
-  const terms = q.split(/\\s+/).filter(Boolean);
+  const terms = q.split(/\s+/).filter(Boolean);
   const hits = knowledge.filter(item =>
-    item.keys.some(key => q.includes(key) || key.split(/\\s+/).some(part => terms.includes(part)))
+    item.keys.some(key => q.includes(key) || key.split(/\s+/).some(part => terms.includes(part)))
   );
   byId("answer").textContent = hits.length
-    ? [...new Set(hits.map(item => item.answer))].join("\\n\\n")
+    ? [...new Set(hits.map(item => item.answer))].join("\n\n")
     : "इस शुरुआती guide में उत्तर नहीं मिला। Phone का exact model, Android version और पूरा error लिखें। Screenshot के साथ Telegram सहायता को भेजने का विकल्प सार्वजनिक Bot लिंक जुड़ने के बाद उपलब्ध होगा।";
 }
 byId("search").addEventListener("click", search);
