@@ -25,7 +25,7 @@ Create a GitHub Release with a tag such as `v1.1` and publish it. The workflow a
 
 This project provides educational guidance. It does not unlock devices automatically, root phones, flash firmware, spoof Play Integrity, or bypass security controls. Firmware and boot images must be verified for the exact model and build. Never relock a bootloader or flash an image unless the manufacturer explicitly supports the procedure for that device.
 
-## Current limitations
+## Web app and Telegram support\n\n- Responsive web app source is in `web/`; GitHub Actions deploys it to GitHub Pages after Pages is enabled for the repository.\n- Telegram support backend is in `worker/` for Cloudflare Workers. It includes `/start`, `/help`, starter troubleshooting replies, and forwarding of unmatched text/photo requests to the configured admin chat.\n- The bot token and webhook/admin secrets must be added as Cloudflare Worker secrets; never commit them. See `docs/TELEGRAM_SETUP.md`.\n- Public bot/channel links are configured in `web/config.js` after the bot username and channel are known.\n- Telegram automation is not live until the Worker is deployed, secrets are configured, and the webhook is registered.\n\n## Current limitations
 
 - Screenshot selection is local; cloud/AI image analysis is not connected.
 - Troubleshooting steps are a starter knowledge base, not a guarantee of repair.
