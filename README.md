@@ -35,3 +35,10 @@ This project provides educational guidance. It does not unlock devices automatic
 ## Developer
 
 YouTube: https://www.youtube.com/@TarunChauhan-q5k
+
+
+## One-time publishing setup
+
+- **Website:** open Repository Settings → Pages → Build and deployment → Source, select **GitHub Actions**, then rerun the Deploy Droid Fix Live Web workflow.
+- **Telegram:** deploy the Worker and add its secrets as described in [Telegram setup](docs/TELEGRAM_SETUP.md). The bot token must remain a Cloudflare Worker secret and must never be committed to this repository.
+- **Screenshot support:** the Android app now shares the selected image together with device details through the Android share sheet. Choose the configured Telegram bot to send it. The bot forwards screenshots and unmatched requests to the configured admin chat; this is human support, not AI image diagnosis.
