@@ -275,7 +275,7 @@ class MainActivity : AppCompatActivity() {
                     if (a.optString("name").endsWith(".apk", true)) { apk = a.optString("browser_download_url"); break }
                 }
                 runOnUiThread {
-                    if (apk != null && tag.isNotBlank() && tag != "v1.0") {
+                    if (apk != null && tag.isNotBlank() && tag.removePrefix("v") != packageManager.getPackageInfo(packageName, 0).versionName) {
                         AlertDialog.Builder(this).setTitle("Droid Fix Live update")
                             .setMessage("नया संस्करण $tag उपलब्ध है। क्या आप APK डाउनलोड करना चाहते हैं?")
                             .setPositiveButton("Download") { _,_ -> downloadApk(apk!!, tag) }
@@ -289,16 +289,75 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadApk(url: String, tag: String) {
+        if (!url.startsWith("https://github.com/")) {
+            Toast.makeText(this, "सुरक्षा कारण से यह डाउनलोड स्रोत स्वीकार नहीं है।", Toast.LENGTH_LONG).show()
+            return
+        }
         try {
-            val request = DownloadManager.Request(Uri.parse(url))
-                .setTitle("Droid Fix Live $tag")
-                .setDescription("APK डाउनलोड हो रहा है")
+            val req = DownloadManager.Request(Uri.parse(url))
+                .setTitle("Droid Fix Live " + tag)
+                .setDescription("GitHub Release APK डाउनलोड हो रहा है")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "DroidFixLive-$tag.apk")
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "DroidFixLive-" + tag + ".apk")
                 .setAllowedOverMetered(true).setAllowedOverRoaming(false)
-            (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-            Toast.makeText(this,"डाउनलोड शुरू हुआ। पूरा होने पर notification खोलें और Android install अनुमति दें।",Toast.LENGTH_LONG).show()
-        } catch (_: Exception) { Toast.makeText(this,"डाउनलोड शुरू नहीं हो सका।",Toast.LENGTH_LONG).show() }
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            val id = manager.enqueue(req)
+            val dialog = ProgressDialog(this).apply {
+                setTitle("APK डाउनलोड हो रहा है")
+                setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
+                max = 100
+                setCancelable(false)
+                show()
+            }
+            val poll = object : Runnable {
+                override fun run() {
+                    val cursor = manager.query(DownloadManager.Query().setFilterById(id))
+                    if (cursor == null || !cursor.moveToFirst()) {
+                        cursor?.close(); dialog.dismiss()
+                        Toast.makeText(this@MainActivity, "डाउनलोड स्थिति नहीं मिली।", Toast.LENGTH_LONG).show()
+                        return
+                    }
+                    val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    val soFar = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                    val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                    val local = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
+                    cursor.close()
+                    if (total > 0) dialog.progress = ((soFar * 100L) / total).toInt().coerceIn(0, 100)
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        dialog.dismiss()
+                        if (!local.isNullOrBlank()) {
+                            AlertDialog.Builder(this@MainActivity).setTitle("डाउनलोड पूरा हुआ")
+                                .setMessage("Android Package Installer से स्थापना की अनुमति दें।")
+                                .setPositiveButton("Install") { _, _ -> requestInstall(Uri.parse(local)) }
+                                .setNegativeButton("बाद में", null).show()
+                        }
+                    } else if (status == DownloadManager.STATUS_FAILED) {
+                        dialog.dismiss()
+                        Toast.makeText(this@MainActivity, "डाउनलोड विफल हुआ।", Toast.LENGTH_LONG).show()
+                    } else handler.postDelayed(this, 500)
+                }
+            }
+            handler.post(poll)
+        } catch (_: Exception) {
+            Toast.makeText(this, "डाउनलोड शुरू नहीं हो सका।", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun requestInstall(uri: Uri) {
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + packageName)))
+                Toast.makeText(this, "स्थापना अनुमति दें, फिर Downloads से APK खोलें।", Toast.LENGTH_LONG).show()
+                return
+            }
+            startActivity(Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        } catch (_: Exception) {
+            Toast.makeText(this, "Downloads से APK खोलें।", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun openUrl(url: String) {
