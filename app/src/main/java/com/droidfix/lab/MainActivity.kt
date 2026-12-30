@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
     private val gold = Color.rgb(217, 182, 111)
     private lateinit var root: LinearLayout
     private val pickImage = 701
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
